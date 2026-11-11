@@ -1,0 +1,16 @@
+# systemd-service til relay på fx en Raspberry Pi.
+# Kopier til /etc/systemd/system/ og ret stien/brugeren, derefter:
+#   sudo systemctl enable --now pcpower-relay
+[Unit]
+Description=PC Power relay (Wake-on-LAN + telefon-app)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node /home/pi/pcpower/relay/server.js
+WorkingDirectory=/home/pi/pcpower/relay
+Restart=always
+User=pi
+
+[Install]
+WantedBy=multi-user.target

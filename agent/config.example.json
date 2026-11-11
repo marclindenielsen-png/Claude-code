@@ -1,0 +1,5 @@
+{
+  "port": 8765,
+  "token": "SKIFT-MIG-samme-som-agentToken-i-relay-config",
+  "allowedIps": ["192.168.1.10"]
+}

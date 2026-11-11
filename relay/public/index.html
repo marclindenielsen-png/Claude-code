@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PC Power">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>PC Power</title>
+<style>
+  :root {
+    --bg: #0f1115; --card: #181b22; --text: #e8eaed; --muted: #8b919c;
+    --on: #2ecc71; --off: #e74c3c; --wait: #f1c40f; --accent: #4f8cff; --border: #262a33;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font: 16px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+    display: flex; flex-direction: column; align-items: center;
+  }
+  main { width: 100%; max-width: 420px; padding: 24px 0; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  h1 { font-size: 20px; margin: 0; }
+  .icon-btn { background: none; border: 0; color: var(--muted); font-size: 14px; padding: 8px; cursor: pointer; }
+  .status {
+    background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+    padding: 24px; text-align: center; margin-bottom: 24px;
+  }
+  .dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; margin-right: 8px; background: var(--muted); vertical-align: middle; }
+  .dot.on { background: var(--on); box-shadow: 0 0 12px var(--on); }
+  .dot.off { background: var(--off); }
+  .dot.wait { background: var(--wait); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .pc-name { font-size: 22px; font-weight: 600; margin: 4px 0; }
+  .state { color: var(--muted); }
+  .power {
+    display: block; width: 180px; height: 180px; margin: 0 auto 28px; border-radius: 50%;
+    border: 4px solid var(--border); background: var(--card); color: var(--muted);
+    font-size: 64px; cursor: pointer; transition: all .2s;
+  }
+  .power.on { border-color: var(--on); color: var(--on); }
+  .power.off { border-color: var(--accent); color: var(--accent); }
+  .power:active { transform: scale(.96); }
+  .power:disabled { opacity: .5; }
+  .power-label { text-align: center; margin: -16px 0 28px; color: var(--muted); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .btn {
+    background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 14px;
+    padding: 16px; font-size: 16px; cursor: pointer;
+  }
+  .btn:active { background: var(--border); }
+  .btn:disabled { opacity: .4; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .toast {
+    position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: #2a2f3a; padding: 12px 20px; border-radius: 12px; opacity: 0; transition: opacity .3s;
+    pointer-events: none; max-width: calc(100% - 32px); text-align: center;
+  }
+  .toast.show { opacity: 1; }
+  .info { color: var(--muted); font-size: 13px; text-align: center; margin-top: 20px; }
+  .login { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 24px; }
+  .login input {
+    width: 100%; padding: 14px; font-size: 16px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); margin: 12px 0 16px;
+  }
+  .login .btn { width: 100%; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>⚡ PC Power</h1>
+    <button class="icon-btn" id="logout" hidden>Log ud</button>
+  </header>
+
+  <section class="login" id="loginView" hidden>
+    <div>Skriv din adgangskode (<code>appToken</code> fra relay-config):</div>
+    <form id="loginForm">
+      <input type="password" id="token" autocomplete="current-password" placeholder="Adgangskode" required>
+      <button class="btn primary" type="submit">Log ind</button>
+    </form>
+  </section>
+
+  <section id="appView" hidden>
+    <div class="status">
+      <div class="pc-name" id="pcName">…</div>
+      <div class="state"><span class="dot" id="dot"></span><span id="stateText">Tjekker…</span></div>
+    </div>
+
+    <button class="power" id="powerBtn" aria-label="Tænd/sluk">⏻</button>
+    <div class="power-label" id="powerLabel">&nbsp;</div>
+
+    <div class="row">
+      <button class="btn" id="restartBtn">↻ Genstart</button>
+      <button class="btn" id="sleepBtn">☾ Dvale</button>
+    </div>
+    <div class="info" id="info"></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let token = '';
+try { token = localStorage.getItem('pcpower-token') || ''; } catch {}
+let online = null;
+let pending = null; // { target: true|false, until: timestamp }
+let pollTimer;
+
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+async function api(method, path) {
+  const res = await fetch(path, { method, headers: { Authorization: 'Bearer ' + token } });
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 401) { logout(); throw new Error('Forkert adgangskode'); }
+  if (!res.ok) throw new Error(body.error || 'Fejl ' + res.status);
+  return body;
+}
+
+function formatUptime(s) {
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h} t ${m} min` : `${m} min`;
+}
+
+function render() {
+  const waiting = pending && Date.now() < pending.until;
+  const dot = $('dot'), btn = $('powerBtn');
+  dot.className = 'dot ' + (waiting ? 'wait' : online ? 'on' : online === false ? 'off' : '');
+  if (waiting) $('stateText').textContent = pending.target ? 'Tænder… (kan tage op til 1 min)' : 'Slukker…';
+  else $('stateText').textContent = online ? 'Tændt' : online === false ? 'Slukket' : 'Tjekker…';
+  btn.className = 'power ' + (online ? 'on' : 'off');
+  btn.disabled = waiting || online === null;
+  $('powerLabel').textContent = online ? 'Tryk for at slukke' : 'Tryk for at tænde';
+  $('restartBtn').disabled = $('sleepBtn').disabled = !online || waiting;
+}
+
+async function refresh() {
+  try {
+    const s = await api('GET', '/api/status');
+    $('pcName').textContent = s.name;
+    online = s.online;
+    if (pending && online === pending.target) { pending = null; toast(online ? 'Computeren er tændt ✓' : 'Computeren er slukket ✓'); }
+    $('info').textContent = online && s.info ? `${s.info.hostname} · oppe i ${formatUptime(s.info.uptime)}` : '';
+  } catch (e) {
+    if (token) $('stateText').textContent = 'Kan ikke nå relay: ' + e.message;
+  }
+  render();
+}
+
+function startPolling() {
+  clearInterval(pollTimer);
+  refresh();
+  pollTimer = setInterval(refresh, pending ? 2000 : 5000);
+}
+
+async function action(path, confirmText, target) {
+  if (confirmText && !confirm(confirmText)) return;
+  try {
+    const r = await api('POST', path);
+    toast(r.message || 'OK');
+    if (target !== undefined) pending = { target, until: Date.now() + 120000 };
+    render(); startPolling();
+  } catch (e) { toast(e.message); }
+}
+
+$('powerBtn').onclick = () => online
+  ? action('/api/shutdown', 'Sluk computeren?', false)
+  : action('/api/wake', null, true);
+$('restartBtn').onclick = () => action('/api/restart', 'Genstart computeren?');
+$('sleepBtn').onclick = () => action('/api/sleep', 'Sæt computeren i dvale?', false);
+
+function showApp() { $('loginView').hidden = true; $('appView').hidden = false; $('logout').hidden = false; startPolling(); }
+function logout() {
+  token = ''; try { localStorage.removeItem('pcpower-token'); } catch {}
+  clearInterval(pollTimer);
+  $('appView').hidden = true; $('logout').hidden = true; $('loginView').hidden = false;
+}
+$('logout').onclick = logout;
+$('loginForm').onsubmit = async (e) => {
+  e.preventDefault();
+  token = $('token').value.trim();
+  try {
+    await api('GET', '/api/status');
+    try { localStorage.setItem('pcpower-token', token); } catch {}
+    showApp();
+  } catch (err) { toast(err.message); }
+};
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token) refresh(); });
+if (token) showApp(); else logout();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

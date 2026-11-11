@@ -1,0 +1,14 @@
+{
+  "name": "pc-power",
+  "version": "1.0.0",
+  "description": "Tænd og sluk din computer fra telefonen (Wake-on-LAN + PWA)",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "relay": "node relay/server.js",
+    "agent": "node agent/agent.js",
+    "token": "node -e \"console.log(require('crypto').randomBytes(24).toString('base64url'))\"",
+    "test": "node --test test/pcpower.test.js"
+  }
+}

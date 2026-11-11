@@ -1,0 +1,17 @@
+# systemd-service til agenten på en Linux-PC.
+# Kopier til /etc/systemd/system/ og ret stien, derefter:
+#   sudo systemctl enable --now pcpower-agent
+[Unit]
+Description=PC Power agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node /opt/pcpower/agent/agent.js
+WorkingDirectory=/opt/pcpower/agent
+Restart=always
+# Skal køre som root for at kunne slukke maskinen
+User=root
+
+[Install]
+WantedBy=multi-user.target
