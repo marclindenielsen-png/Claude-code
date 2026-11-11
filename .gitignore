@@ -1,3 +1,6 @@
 node_modules/
 config.json
 !*.example.json
+relay/relay.log
+relay/android/start-relay.sh
+*.tmp
