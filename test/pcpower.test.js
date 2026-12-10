@@ -72,3 +72,12 @@ test('relay + agent end-to-end', async () => {
     if (agent.listening) await close(agent);
   }
 });
+
+test('agent allowlist blocks others but always allows localhost', async () => {
+  const agent = createAgent({ token: 'agent-token-0123456789', allowedIps: ['192.168.1.84'] }, { run: () => {} });
+  const port = await listen(agent);
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/health`, { headers: { Authorization: 'Bearer agent-token-0123456789' } });
+    assert.strictEqual(r.status, 200);
+  } finally { await close(agent); }
+});

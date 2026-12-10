@@ -59,7 +59,8 @@ function createAgent(cfg, { run = (cmd, args) => execFile(cmd, args, (err) => { 
   return http.createServer((req, res) => {
     const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
     const ip = normalizeIp(req.socket.remoteAddress);
-    if (cfg.allowedIps.length && !cfg.allowedIps.includes(ip)) return json(403, { error: 'IP ikke tilladt' });
+    const isLocal = ip === '127.0.0.1' || ip === '::1';
+    if (cfg.allowedIps.length && !isLocal && !cfg.allowedIps.includes(ip)) return json(403, { error: 'IP ikke tilladt' });
     const auth = req.headers.authorization || '';
     if (!auth.startsWith('Bearer ') || !safeEqual(auth.slice(7), cfg.token)) return json(401, { error: 'Ugyldig token' });
 
