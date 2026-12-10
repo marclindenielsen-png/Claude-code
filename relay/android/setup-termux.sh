@@ -11,9 +11,11 @@ echo "== PC Power – opsætning på Android =="
 
 # 1. Installer Node.js (kun i Termux)
 if command -v pkg >/dev/null 2>&1; then
-  pkg install -y nodejs-lts termux-api >/dev/null || pkg install -y nodejs termux-api
+  # Opdater alt først: en nyere node mod en gammel libc++ giver "CANNOT LINK EXECUTABLE"
+  yes | pkg upgrade -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold
+  pkg install -y nodejs-lts termux-api || pkg install -y nodejs termux-api
 fi
-command -v node >/dev/null || { echo "Node.js kunne ikke installeres"; exit 1; }
+node -e 1 2>/dev/null || { echo "Node.js virker ikke. Kør 'pkg upgrade' og prøv igen."; exit 1; }
 
 # 2. Opret config.json hvis den ikke findes
 if [ ! -f "$CONFIG" ]; then
