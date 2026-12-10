@@ -112,7 +112,8 @@ function createServer(cfg, { wake = sendMagicPacket, agent = agentRequest } = {}
 
     if (req.method === 'POST' && url.pathname === '/api/wake') {
       try {
-        await wake(cfg.pcMac, { address: cfg.broadcast });
+        await wake(cfg.pcMac, { addresses: [cfg.broadcast, '255.255.255.255', cfg.pcIp] });
+        console.log(`${new Date().toISOString()} tænd-signal sendt til ${cfg.pcMac}`);
         return sendJson(res, 200, { ok: true, message: 'Tænd-signal sendt' });
       } catch (err) {
         return sendJson(res, 500, { error: `Kunne ikke sende tænd-signal: ${err.message}` });

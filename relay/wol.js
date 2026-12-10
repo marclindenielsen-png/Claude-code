@@ -15,24 +15,29 @@ function magicPacket(mac) {
   return packet;
 }
 
-function sendMagicPacket(mac, { address = '255.255.255.255', port = 9 } = {}) {
+// Sends the packet to every address/port combination (3 times each, UDP can
+// drop packets). Routers differ in which broadcast form they pass on, so we
+// send to the subnet broadcast, the global broadcast and the PC's own IP.
+// Resolves if at least one send succeeded.
+function sendMagicPacket(mac, { address = '255.255.255.255', addresses, ports = [9, 7] } = {}) {
   const packet = magicPacket(mac);
+  const targets = [...new Set(addresses || [address])];
   return new Promise((resolve, reject) => {
     const socket = dgram.createSocket('udp4');
+    let ok = 0;
+    let lastErr = null;
     socket.once('error', (err) => { socket.close(); reject(err); });
-    socket.bind(() => {
+    socket.bind(async () => {
       socket.setBroadcast(true);
-      // Send a few times; UDP can drop packets.
-      let sent = 0;
-      const sendOnce = () => {
-        socket.send(packet, port, address, (err) => {
-          if (err) { socket.close(); return reject(err); }
-          if (++sent < 3) return setTimeout(sendOnce, 100);
-          socket.close();
-          resolve();
-        });
-      };
-      sendOnce();
+      const send = (addr, port) => new Promise((res) => {
+        socket.send(packet, port, addr, (err) => { if (err) lastErr = err; else ok++; res(); });
+      });
+      for (let round = 0; round < 3; round++) {
+        for (const addr of targets) for (const port of ports) await send(addr, port);
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      socket.close();
+      if (ok) resolve(ok); else reject(lastErr || new Error('Ingen pakker sendt'));
     });
   });
 }

@@ -37,7 +37,7 @@ test('relay + agent end-to-end', async () => {
     appToken: 'app-token-0123456789', pcName: 'Test-PC', pcMac: 'aa:bb:cc:dd:ee:ff',
     pcIp: '127.0.0.1', agentPort, agentToken, broadcast: '255.255.255.255',
   };
-  const relay = createServer(cfg, { wake: async (mac, opts) => woke.push([mac, opts.address]) });
+  const relay = createServer(cfg, { wake: async (mac, opts) => woke.push([mac, opts.addresses]) });
   const port = await listen(relay);
   const base = `http://127.0.0.1:${port}`;
   const auth = { Authorization: 'Bearer app-token-0123456789' };
@@ -52,7 +52,8 @@ test('relay + agent end-to-end', async () => {
 
     const wake = await fetch(`${base}/api/wake`, { method: 'POST', headers: auth });
     assert.strictEqual(wake.status, 200);
-    assert.deepStrictEqual(woke, [['aa:bb:cc:dd:ee:ff', '255.255.255.255']]);
+    assert.strictEqual(woke.length, 1);
+    assert.strictEqual(woke[0][0], 'aa:bb:cc:dd:ee:ff');
 
     const off = await fetch(`${base}/api/shutdown`, { method: 'POST', headers: auth });
     assert.strictEqual(off.status, 200);
@@ -80,4 +81,16 @@ test('agent allowlist blocks others but always allows localhost', async () => {
     const r = await fetch(`http://127.0.0.1:${port}/health`, { headers: { Authorization: 'Bearer agent-token-0123456789' } });
     assert.strictEqual(r.status, 200);
   } finally { await close(agent); }
+});
+
+test('sendMagicPacket delivers to a unicast listener', async () => {
+  const dgram = require('node:dgram');
+  const { sendMagicPacket } = require('../relay/wol');
+  const rx = dgram.createSocket('udp4');
+  const got = new Promise((r) => rx.once('message', r));
+  await new Promise((r) => rx.bind(0, '127.0.0.1', r));
+  await sendMagicPacket('aa:bb:cc:dd:ee:ff', { addresses: ['127.0.0.1'], ports: [rx.address().port] });
+  const msg = await got;
+  rx.close();
+  assert.strictEqual(msg.length, 102);
 });
