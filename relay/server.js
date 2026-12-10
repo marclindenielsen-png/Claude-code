@@ -13,7 +13,7 @@ const { sendMagicPacket, parseMac } = require('./wol');
 function loadConfig() {
   const file = process.env.CONFIG || path.join(__dirname, 'config.json');
   let cfg = {};
-  if (fs.existsSync(file)) cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (fs.existsSync(file)) cfg = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
   const env = process.env;
   const c = {
     port: Number(env.PORT || cfg.port || 8080),

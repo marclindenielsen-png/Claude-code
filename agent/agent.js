@@ -11,7 +11,7 @@ const { execFile } = require('node:child_process');
 function loadConfig() {
   const file = process.env.CONFIG || path.join(__dirname, 'config.json');
   let cfg = {};
-  if (fs.existsSync(file)) cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (fs.existsSync(file)) cfg = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
   const c = {
     port: Number(process.env.AGENT_PORT || cfg.port || 8765),
     host: process.env.HOST || cfg.host || '0.0.0.0',
